@@ -44,8 +44,7 @@ mozplaces() (
               *) fn-usage "bookmarks|history [.../places.sqlite] [pattern ..]"; return 1;;
   esac
 
-  # function internal exit trap works for subshell functions only
-  trap 'rm -f /tmp/places.sqlite*' EXIT
+  trap 'rm -f /tmp/places.sqlite*' RETURN
 
   shift
   if [[ "${1##*/}" == "places.sqlite" && -s "$1" ]] ; then

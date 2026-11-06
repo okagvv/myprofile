@@ -18,7 +18,7 @@ dnf-files() {
 
 dnf-history() (
   if [[ "$1" =~ ^-+h(elp)?$ ]] ; then
-    fn-usage "[--help] [package ..]"
+    fn-usage "[--help] [package-pattern ..]"
   else
     myprofile _dnf
     _dnf-history "$@"
