@@ -190,17 +190,16 @@ _dnf-history() {
     local _hl _pattern
 
     if [ -s "$_packages" ] ; then
-      _hl="$(_history info "$1" | _fzf-bat-highlight-args "($(sed -r 's/[[:space:]]+/\|/g' "$_packages"))")"
+      _hl="$(_history info "$1" | _fzf-bat-highlight-args "($(sed -r 's/[[:space:]]+/\|/g;s/\*/\.\*/g' "$_packages"))")"
     fi
 
     _history info "$1" | _fzf-preview-bat-plain log $_hl
   }
   _history-list() {
     [ -z "$1" ] || echo -n "$1" >"$_packages"
-    _history list $([ -s "$_packages" ] && echo "--contains-pkgs=$(sed -r 's/[[:space:]]+/,/g' "$_packages")") | \
-    tail -n +2 | \
-    awk  '{ printf "%s|%s %s|%s %s|%s\n",$1,$(NF-2),$(NF-1),$2,$3,$NF }' | \
-    column -t -s"|" -C name=No,right -C name=Timestamp -C name=Command -C name=Packages,right
+    _history list --json $([ -s "$_packages" ] && echo "--contains-pkgs=$(sed -r 's/[[:space:]]+/,/g' "$_packages")") | \
+    gojq -r '.[] | [ .id, (.start_time | strftime("%F %T")), (.actions | join(",")), .altered_count, .status ] | join("|")' | \
+    column -t -s"|" -C name=No,right -C name=Timestamp -C name=Actions -C name=Packages,right -C name=Status
   }
   export -f _history _history-list _info
   export _packages
@@ -217,7 +216,7 @@ _dnf-history() {
                --help "Enter:Open transaction info in pager
                        Alt-f:Apply current query as package filter;Alt-u:Undo selected transaction
                        Alt-r:Redo selected transaction;Alt-R:Rollback to selected transaction" \
-               --list-label "[${_packages/*=/ } DNF transaction(s) ]" \
+               --list-label "[ DNF transaction(s) ]" \
                --no-multi \
                --no-sort \
                --preview "_info {1}" \
