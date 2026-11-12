@@ -179,42 +179,46 @@ _dnf-upgrades() {
 }
 
 _dnf-history() {
-  declare _packages
-  _packages="$(mktemp -t dnf-history.XXXXXX)"
-  trap 'rm -f $_packages' RETURN
+  declare _pattern
+  _pattern="$(mktemp -t dnf-history-pattern.XXXXXX)"
+  trap 'rm -f $_pattern' RETURN
 
   _history() {
     sudo -A dnf history "$@"
   }
   _info() {
-    local _hl _pattern
-
-    if [ -s "$_packages" ] ; then
-      _hl="$(_history info "$1" | _fzf-bat-highlight-args "($(sed -r 's/[[:space:]]+/\|/g;s/\*/\.\*/g' "$_packages"))")"
+    local _hl _re _info
+    _info="$(_history info "$1")"
+    if [ -s "$_pattern" ] ; then
+      _re="$(sed -r 's/[[:space:]]+/\|/g;s/\*/\.\*/g' "$_pattern")"
+      [ -z "$2" ] || _info="$(_history info "$1" | grep -E "(^[[:alnum:]]|$_re)")"
+      _hl="$(_fzf-bat-highlight-args "($_re)" <<<"$_info")"
     fi
-
-    _history info "$1" | _fzf-preview-bat-plain log $_hl
+    _fzf-preview-bat-plain log $_hl <<<"$_info"
   }
   _history-list() {
-    [ -z "$1" ] || echo -n "$1" >"$_packages"
-    _history list --json $([ -s "$_packages" ] && echo "--contains-pkgs=$(sed -r 's/[[:space:]]+/,/g' "$_packages")") | \
+    [ -z "$1" ] || echo -n "$1" >"$_pattern"
+    _history list --json $([ -s "$_pattern" ] && echo "--contains-pkgs=$(sed -r 's/[[:space:]]+/,/g' "$_pattern")") | \
     gojq -r '.[] | [ .id, (.start_time | strftime("%F %T")), (.actions | join(",")), .altered_count, .status ] | join("|")' | \
     column -t -s"|" -C name=No,right -C name=Timestamp -C name=Actions -C name=Packages,right -C name=Status
   }
   export -f _history _history-list _info
-  export _packages
+  export _pattern
 
   _history-list "$*" | \
   _fzf-wrapper --bind "enter:execute(_info {1})" \
-               --bind "alt-f:reload(_history-list {q})+clear-query" \
-               --bind "alt-r:execute(_history redo {1})" \
-               --bind "alt-R:execute(_history rollback {1})" \
-               --bind "alt-u:execute(_history undo {1})" \
+               --bind "alt-p:reload(_history-list {q})+clear-query" \
+               --bind "alt-f:change-preview(_info {1} y)" \
+               --bind "alt-i:change-preview(_info {1})" \
+               --bind "alt-r:execute(_history redo {1})+reload(_history-list)" \
+               --bind "alt-R:execute(_history rollback {1})+reload(_history-list)" \
+               --bind "alt-u:execute(_history undo {1})+reload(_history-list)" \
                --border none \
                --color "label:reverse" \
                --header-lines 1 \
                --help "Enter:Open transaction info in pager
-                       Alt-f:Apply current query as package filter;Alt-u:Undo selected transaction
+                       Alt-p:Apply current query as new package pattern;Alt-u:Undo selected transaction
+                       Alt-i:Full info for selected entry;Alt-f:Entry info filtered by package pattern
                        Alt-r:Redo selected transaction;Alt-R:Rollback to selected transaction" \
                --list-label "[ DNF transaction(s) ]" \
                --no-multi \
