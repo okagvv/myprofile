@@ -61,16 +61,16 @@ mozplaces() (
     _color=never
   fi
 
-  for _places in $_places ~/.{config/,}{mozilla/firefox,librewolf}/*/places.sqlite ; do
+  for _places in "$_places" ~/.{config/,}{mozilla/firefox,librewolf}/*/places.sqlite ; do
 
-    if [ -s "$_places" ] ; then
+    if [[ -n "$_places" && -s "$_places" ]] ; then
 
       fn-trace "Examine \"$_places\"."
       # use a copy to avoid potential DB corruption (s.a. https://www.sqlite.org/c3ref/open.html)
       _tmp="$(mktemp --directory --tmpdir mozplaces-XXXXX)"
       cp -f "$_places"* "$_tmp/"
 
-      fn-trace "Search for pattern $_pattern."
+      fn-trace "Search for pattern \"$_pattern\"."
       # not unusual that bookmark titles contain the default sqlite delimiter "|"
       sqlite3 -separator "¦" -header -readonly "$_tmp/places.sqlite" "$_query" | grep --ignore-case --extended-regexp --color="$_color" "$_pattern"
       rm -rf "$_tmp"
