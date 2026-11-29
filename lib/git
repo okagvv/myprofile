@@ -63,10 +63,17 @@ git-changed() (
         diff --report-identical-files "$_target/$1" "$1" 2>&1 | _delta
       }
       _target_update() {
-        local _tgt
+        local _tgt _rm
         _tgt="$_target/$1"
         [ -d "${_tgt%/*}" ] || mkdir -v -p "${_tgt%/*}"
-        cp --interactive --verbose --no-dereference --force "$1" "$_tgt" || read -p "Press ENTER to continue."
+        if [ -e "$1" ] ; then
+          cp --interactive --verbose --no-dereference --force "$1" "$_tgt"
+        else
+          read -t 7 -n 1 -r -p "Remove \"$_tgt\"? (Y/*) " _rm
+          echo
+          [[ "$_rm" =~ ^[yY]$ ]] && rm -vf "$_tgt" || return
+        fi
+        read -p "Press ENTER to continue."
       }
       export -f _changes _delta _target_diff _target_update
 
