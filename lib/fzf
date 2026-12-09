@@ -133,14 +133,16 @@ Sample:
 )
 
 fzf-monitor() (
-  local _query _sort _tail
+  local _query _sort _tail _reload
   local -a _fdargs
-  _sort=rdate
+  _reload="ctrl-r"
+  _sort=rmtime
   _tail=100
 
   while [ $# -gt 0 ] ; do
     case "$1" in
-       -h|--help) fn-usage "[--tail n] [--query \"text\"] [--sort r?(atime|birth|ctime|mtime|path|size)] [{<fd arg>}]"; return 0;;
+      -e|--every) _reload="every($2)"; shift;;
+       -h|--help) fn-usage "[--every n] [--tail n] [--query \"text\"] [--sort r?(atime|birth|ctime|mtime|path|size)] [{<fd arg>}]"; return 0;;
        -t|--tail) _tail="$2"; shift;;
       -q|--query) _query="$2"; shift;;
        -s|--sort) _sort="$2"; shift;;
@@ -165,7 +167,7 @@ fzf-monitor() (
 
   _find-monitored | \
   _fzf-wrapper --ansi \
-               --bind "ctrl-r:reload(_find-monitored)+change-preview(_preview_monitored {7})+preview-bottom" \
+               --bind "$_reload:reload(_find-monitored)+change-preview(_preview_monitored {7})+preview-bottom" \
                --bind "enter:execute(less {+7})+reload(_find-monitored)" \
                --bind "focus:transform-preview-label(echo -n \"[ Last up to $_tail lines of {7} ]\")" \
                --border none \
@@ -186,11 +188,13 @@ fzf-monitor() (
 )
 
 fzf-watch() (
-  local _query
+  local _query _reload
+  _reload="ctrl-r"
 
   while [ $# -gt 0 ] ; do
     case "$1" in
-       -h|--help) fn-usage "[--help] [--query \"text\"] \"command\""; return 0;;
+      -e|--every) _reload="every($2)"; shift;;
+       -h|--help) fn-usage "[--every n] [--help] [--query \"text\"] \"command\""; return 0;;
       -q|--query) _query="$2"; shift;;
                *) break;;
     esac
@@ -201,7 +205,7 @@ fzf-watch() (
     fn-error "Missing command to watch!"
   else
     myprofile _fzf
-    _fzf-wrapper --bind "start,ctrl-r:reload:$@" \
+    _fzf-wrapper --bind "start,$_reload:reload-sync:$@" \
                  --border-label " $@ " \
                  --border-label-pos 3:top \
                  --color "label:reverse" \
@@ -304,14 +308,16 @@ if in-path man ; then
 fi
 
 fzf-ps() (
-  local _ps
+  local _ps _reload
   _ps="ps fax"
+  _reload="ctrl-r"
   while [ $# -gt 0 ] ; do
     case "$1" in
-       -c|--cpu) _ps="ps ax --sort=-%cpu";;
-      -h|--help) fn-usage "[--help] [--cpu | --mem] [pattern]"; exit 0;;
-       -m|--mem) _ps="ps ax --sort=-%mem";;
-              *) break;;
+        -c|--cpu) _ps="ps ax --sort=-%cpu";;
+      -e|--every) _reload="every($2)"; shift;;
+       -h|--help) fn-usage "[--every n] [--help] [--cpu | --mem] [pattern]"; exit 0;;
+        -m|--mem) _ps="ps ax --sort=-%mem";;
+               *) break;;
     esac
     shift
   done
@@ -323,7 +329,7 @@ fzf-ps() (
   myprofile _fzf
 
   __ps | \
-  _fzf-wrapper --bind "ctrl-r:reload(__ps)" \
+  _fzf-wrapper --bind "$_reload:reload(__ps)" \
                --bind "alt-d:change-preview(pidstat -d --human -p {2} 1)+change-preview-label([ IO stats ])" \
                --bind "alt-e:change-preview(grep -zvE '^(BASH_FUNC|LS_COLORS=|PS1=)' 2>/dev/null </proc/{2}/environ | sort -z | tr '\0' '\n')+change-preview-label([ Process environment ])" \
                --bind "alt-r:change-preview(pidstat -r --human -p {2} 1)+change-preview-label([ Memory utilization ])" \
