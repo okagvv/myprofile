@@ -51,13 +51,14 @@ _fzf-preview-path() {
 
   if [ -e "$1" ] ; then
 
-    local _mime _size
+    local _mime _size _atime
+    _atime="$(stat -c %x@%X "$1")"
     _mime="$(_fzf-mime "$1")"
     _size="$(du -sh "$1" | cut -f1)"
 
     cat <<EOF | tr -s " " | column -t -d -s":" -l2 -o":" -C right
 Type: $_mime
-$(stat --printf "Size: %s ($_size)\nPermisson: %a (%A)\nContext: %C\nAccessed: %x\nModified: %y\nChanged: %z\nCreated: %w\n" "$1")
+$(stat --printf "Size: %s ($_size)\nPermisson: %a (%A)\nContext: %C\nAccessed: ${_atime%@*}\nModified: %y\nChanged: %z\nCreated: %w\n" "$1")
 $(is-fn rpm-owner && echo "RPM: $(rpm-owner --short "$1" | sed -r 's/^.*(is not owned by any package).*$/\1/')")
 $(in-path git && echo "Git: $(git log -1 --pretty="%h %ad %an %s" --date="format:%F %T" -- "$1" 2>/dev/null || echo "Not committed.")")
 EOF
@@ -72,6 +73,11 @@ EOF
                            *) _fzf-preview-header; file --brief "$1";;
       esac
     fi
+
+    # CAUTION: following may not work in case filesystem was mounted with option relatime or noatime!
+    # With relatime access time is only updated if the previous access time was earlier than the
+    # current modify or change time.
+    touch -a -d "@${_atime#*@}" "$1" 2>/dev/null
 
   else
 
