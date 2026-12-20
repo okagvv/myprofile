@@ -123,11 +123,12 @@ Ctrl-Left:Up selected.
 Ctrl-Right:Down selected.
 Ctrl-Up:Up matching.
 Ctrl-Down:Down matching.
+Ctrl-f:Select current entries field(s) for copy to primary.
 Ctrl-p:Search history up.
 Ctrl-n:Search history down.$([[ "$XDG_SESSION_TYPE" = tty ]] || echo "
-Ctrl-c:Copy current entry to clipboard.
-Ctrl-q:Replace query by clipboard content.
-Ctrl-v:Insert clipboard content in query.
+Ctrl-c:Copy current entry to primary.
+Ctrl-q:Replace query by primary content.
+Ctrl-v:Insert primary content in query.
 Ctrl-x:Abort.")"
   } | column -t -s: -o": " | sed 's/^- *://')"
 
@@ -177,9 +178,10 @@ _fzf-wrapper() {
 
   # ctrl-v bindings found at https://github.com/junegunn/fzf/issues/3376
   case "$XDG_SESSION_TYPE" in
-        x11) _args+=(--bind 'ctrl-v:transform(echo "put($(xclip -o -selection clipboard))")'
-                     --bind 'ctrl-q:transform-query(echo "$(xclip -o -selection clipboard)")'
-                     --bind "ctrl-c:execute-silent(echo {} | _fzf-copy)");;
+        x11) _args+=(--bind 'ctrl-v:transform(echo "ut($(xclip -o -selection primary))")'
+                     --bind 'ctrl-q:transform-query(echo "$(xclip -o -selection primary)")'
+                     --bind "ctrl-c:execute-silent(echo {} | _fzf-copy)"
+                     --bind "ctrl-f:execute-silent(_fzf-copy-field {})");;
     wayland) _args+=(--bind 'ctrl-v:transform(echo "put($(wl-paste))")'
                      --bind 'ctrl-q:transform-query(echo "$(wl-paste)")');;
   esac
@@ -228,11 +230,23 @@ _fzf-browser() {
   fi
 }
 
+_fzf-copy-field() {
+  if [[ $# -gt 0 && -n "$DISPLAY" ]] ; then
+    printf "%s\n" $* | \
+    strip_esc | \
+    rofi -dmenu -no-fixed-num-lines -multi-select -p "Select field value(s) to copy" | \
+    tr '\n' ' ' | \
+    xclip -in -selection primary
+  else
+    fn-logger err "Copy field to primary failed: \$DISPLAY is not defined."
+  fi
+}
+
 _fzf-copy() {
   if [ -n "$DISPLAY" ] ; then
-    strip_esc | xclip -in -selection clipboard
+    strip_esc | xclip -in -selection primary
   else
-    fn-logger err "Copy to clipboard failed: \$DISPLAY is not defined."
+    fn-logger err "Copy to primary failed: \$DISPLAY is not defined."
   fi
 }
 
