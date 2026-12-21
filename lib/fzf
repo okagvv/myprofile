@@ -190,7 +190,7 @@ fzf-monitor() (
 fzf-watch() (
   local _query _reload _sync
   _reload="ctrl-r"
-  
+
   while [ $# -gt 0 ] ; do
     case "$1" in
       -e|--every) _reload="every($2)"; _sync="-sync"; shift;;
@@ -253,14 +253,15 @@ fi
 if in-path man ; then
 
   fzf-man() (
-    local -a _args
+    local -a _args _sections
     while [ $# -gt 0 ] ; do
       case "$1" in
         -a|--apropos) _args+=(--apropos);;
           -r|--regex) _args+=(--regex);;
          -w|--whatis) _args+=(--whatis);;
          -s|--search) _args+=(--path --global-apropos);;
-           -h|--help) fn-usage "[--help] [--regexp] --apropos | --search | --whatis [--] pattern"; return 0;;
+       -S|--sections) _sections="--sections=$2"; shift;;
+           -h|--help) fn-usage "[--help] [--regexp] [--sections n] --apropos | --search | --whatis [--] pattern"; return 0;;
                   --) shift; _args+=("$*"); break;;
                   -*) fn-error "Unsupported option: $1"; return 1;;
                    *) _args+=("$1");;
@@ -284,7 +285,7 @@ if in-path man ; then
     { if [[ "${_args[@]}" =~ --path\ --global-apropos ]] ; then
         man --whatis $(man "${_args[@]}" | sed -r 's~^.+/([^[:space:]]+)\.[[:digit:]]+[[:alnum:]]*\.[[:alnum:]]+$~\1~') || fn-abort "Nothing found!"
       else
-        man "${_args[@]}"
+        man $_sections "${_args[@]}"
       fi
     } | \
     sort | \
