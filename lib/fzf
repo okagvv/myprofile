@@ -443,3 +443,54 @@ fzf-data() (
     fn-usage "file.(json|yaml)"
   fi
 )
+
+in-path usbguard && \
+fzf-usbguard() (
+  myprofile _fzf
+
+  _usb_devices() {
+    ( echo "No~Target~ID~Serial~Name~Hash~Parent hash~Port~Interfaces~Connect type"
+      usbguard list-devices | \
+      sed -r 's/ (id|serial|name|hash|parent-hash|via-port|with-interface|with-connect-type) /~/g
+              s/\{ ([[:xdigit:]: ]+) \}/\1/g
+              s/^([[:digit:]]+): /\1~/
+              s/"//g'
+    ) | column -t -s "~" -o$' \u00a0'
+  }
+  _change_target() {
+    local _diag
+    if [[ ! "$1" == "$2" ]] ; then
+      _diag="$(usbguard "$1-device" "$3" 2>&1)"
+      [ -z "$_diag" ] || notify-send -a usbguard -u critical -t 5000 -i dialog-error "$_diag"
+    fi
+  }
+  _suppl_data() {
+    echo
+    echo -e "Hash~$1\nParent hash~$2\nInterfaces~$3\nConnect type~$4" | column -t -s~ -o": "
+  }
+  _lsusb() {
+    lsusb -v -d "$1" 2>/dev/null
+  }
+  export -f _usb_devices _change_target _suppl_data _lsusb
+
+  _usb_devices | \
+  _fzf-wrapper --bind "alt-a:execute-silent(_change_target allow {2} {1})+reload(_usb_devices)" \
+               --bind "alt-b:execute-silent(_change_target block {2} {1})+reload(_usb_devices)" \
+               --bind "alt-r:execute-silent(_change_target reject {2} {1})+reload(_usb_devices)" \
+               --bind "alt-d:change-preview(_lsusb {3})" \
+               --bind "focus:transform-preview-label(echo '[' {3} {5} ']')" \
+               --border none \
+               --list-label "[ USBGuard: device list ]" \
+               --color "label:reverse" \
+               --delimiter $'\u00a0' \
+               --header-lines 1 \
+               --help "Alt-a:Allow device;Alt-b:Block device;Alt-r:Reject device;Alt-d:Device details;Alt-f:Full device data" \
+               --no-multi \
+               --no-sort \
+               --preview-init "alt-f:_suppl_data {6} {7} {9} {10}" \
+               --preview-window "50%,+{2}+2/2,~2:wrap" \
+               --preview-label "123" \
+               --query "$1" \
+               --reverse \
+               --with-nth '1,2,3,4,5,8' | xargs -r
+)
