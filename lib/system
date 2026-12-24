@@ -172,3 +172,14 @@ service-aliases() {
     fn-usage "service-name"
   fi
 }
+
+fzf-timers() (
+  myprofile _fzf
+ 
+  ( echo "Unit~Activates~Last~Next"
+    systemctl list-timers --output json-pretty | \
+    gojq -rc 'def ts: if . then ./1000000|strftime("%F %T") else ("") end;
+             .[] | [ .unit, .activates, (.last|ts), (.next|ts) ] | join("~")'
+  ) | column -t -s~ | \
+  _fzf-wrapper --reverse
+)
