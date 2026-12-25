@@ -178,7 +178,7 @@ ssh-loadkey() {
 
   if [[ $# -eq 1 && -s "$_key" ]] ; then
 
-    [[ "$(cat /proc/$SSH_AGENT_PID/comm 2>/dev/null)" == ssh-agent ]] || eval "$(ssh-agent)"
+    [ -n "$SSH_AUTH_SOCK" ] || eval "$(ssh-agent)"
 
     if [[ "$(file "$_key")" =~ private\ key ]] ; then
 
